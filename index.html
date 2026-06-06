@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小蜜蜂複利計算機 🐝</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --honey: #E8A020;
+    --honey-light: #F5C842;
+    --cream: #FDF8EE;
+    --cream-dark: #F5EDD8;
+    --amber: #C8790C;
+    --amber-deep: #8B5A00;
+    --brown-soft: #7D5A3C;
+    --brown-light: #C4A882;
+    --white-warm: #FFFDF5;
+    --text-dark: #3D2B1F;
+    --text-mid: #7A5C44;
+    --text-light: #B09070;
+    --card-shadow: 0 4px 20px rgba(200,121,12,0.10);
+    --card-hover: 0 8px 32px rgba(200,121,12,0.16);
+    --radius: 20px;
+    --radius-sm: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--cream);
+    font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    color: var(--text-dark);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  .header {
+    background: linear-gradient(135deg, #FDF3D8 0%, #FDEDB5 40%, #FAE090 100%);
+    text-align: center;
+    padding: 40px 20px 32px;
+    border-bottom: 2px solid rgba(232,160,32,0.25);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -30px; right: -30px;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(232,160,32,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -20px; left: -20px;
+    width: 90px; height: 90px;
+    background: radial-gradient(circle, rgba(232,160,32,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .bee-icon {
+    font-size: 52px;
+    display: block;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 2px 6px rgba(200,121,12,0.3));
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+  }
+  .header h1 {
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 800;
+    color: var(--amber-deep);
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .header p {
+    font-size: 14px;
+    color: var(--brown-soft);
+    line-height: 1.6;
+  }
+  .honeycomb-row {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 16px 0 0;
+    opacity: 0.35;
+  }
+  .hex {
+    width: 18px; height: 18px;
+    background: var(--honey);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  }
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--honey);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(232,160,32,0.25);
+  }
+  .card {
+    background: var(--white-warm);
+    border-radius: var(--radius);
+    padding: 24px 20px;
+    box-shadow: var(--card-shadow);
+    border: 1.5px solid rgba(232,160,32,0.18);
+    margin-bottom: 20px;
+    transition: box-shadow 0.3s ease;
+  }
+  .card:hover { box-shadow: var(--card-hover); }
+  .preset-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .preset-btn {
+    flex: 1;
+    padding: 10px 8px;
+    border: 2px solid transparent;
+    border-radius: var(--radius-sm);
+    background: var(--cream-dark);
+    color: var(--text-mid);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .preset-btn:hover {
+    border-color: var(--honey);
+    background: #FEF5E0;
+    color: var(--amber-deep);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(232,160,32,0.22);
+  }
+  .preset-btn.active {
+    border-color: var(--honey);
+    background: linear-gradient(135deg, #FEF5E0, #FDEDB5);
+    color: var(--amber-deep);
+  }
+  .preset-btn .preset-emoji { font-size: 18px; display: block; margin-bottom: 2px; }
+  .preset-btn .preset-label { display: block; font-size: 11px; color: var(--text-light); font-weight: 400; }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-mid);
+    letter-spacing: 0.02em;
+  }
+  .form-group label span {
+    color: var(--text-light);
+    font-weight: 400;
+  }
+  .form-group input, .form-group select {
+    padding: 11px 14px;
+    border: 1.5px solid rgba(232,160,32,0.30);
+    border-radius: var(--radius-sm);
+    background: var(--cream);
+    color: var(--text-dark);
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.2s;
+    -webkit-appearance: none;
+  }
+  .form-group input:focus, .form-group select:focus {
+    border-color: var(--honey);
+    background: #FFFDF7;
+    box-shadow: 0 0 0 3px rgba(232,160,32,0.12);
+  }
+  .calc-btn {
+    width: 100%;
+    padding: 15px;
+    background: linear-gradient(135deg, var(--honey-light), var(--honey));
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    transition: all 0.25s;
+    box-shadow: 0 4px 16px rgba(232,160,32,0.35);
+    margin-top: 6px;
+  }
+  .calc-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(232,160,32,0.45);
+  }
+  .calc-btn:active { transform: scale(0.98); }
+  .result-highlight {
+    background: linear-gradient(135deg, #FDF3D8 0%, #FDEDB5 100%);
+    border: 2px solid rgba(232,160,32,0.40);
+    border-radius: var(--radius);
+    padding: 22px 20px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .result-main-label {
+    font-size: 12px;
+    color: var(--brown-soft);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .result-main-value {
+    font-size: clamp(30px, 7vw, 42px);
+    font-weight: 900;
+    color: var(--amber-deep);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .result-insight {
+    font-size: 13px;
+    color: var(--brown-soft);
+    line-height: 1.6;
+    padding: 10px 14px;
+    background: rgba(255,255,255,0.7);
+    border-radius: 10px;
+    border-left: 3px solid var(--honey);
+    margin-top: 10px;
+    text-align: left;
+  }
+  .result-insight strong { color: var(--amber); }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--cream-dark);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    border: 1px solid rgba(232,160,32,0.20);
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-light);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+  .stat-value {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-dark);
+  }
+  .stat-value.profit { color: var(--amber); }
+  .multiplier-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(135deg, var(--honey), var(--amber));
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-top: 6px;
+  }
+  .chart-wrapper {
+    position: relative;
+    height: 240px;
+    margin-top: 4px;
+  }
+  .disclaimer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-light);
+    padding: 16px 20px;
+    line-height: 1.7;
+    background: var(--cream-dark);
+    border-radius: var(--radius-sm);
+    border: 1px dashed rgba(232,160,32,0.25);
+    margin-top: 4px;
+  }
+  .footer {
+    text-align: center;
+    padding: 24px 20px 16px;
+    font-size: 12px;
+    color: var(--text-light);
+  }
+  .footer a {
+    color: var(--honey);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .footer-deco {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    margin-bottom: 12px;
+    opacity: 0.3;
+  }
+  .results-section { display: none; }
+  .results-section.visible { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .results-section.visible .card {
+    animation: fadeUp 0.4s ease forwards;
+  }
+  .results-section.visible .card:nth-child(2) { animation-delay: 0.1s; }
+  .results-section.visible .card:nth-child(3) { animation-delay: 0.2s; }
+  @media (max-width: 400px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-group.full { grid-column: 1; }
+    .preset-btn .preset-label { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <span class="bee-icon">🐝</span>
+  <h1>小蜜蜂複利計算機</h1>
+  <p>不管從多少開始，<br>只要持續投入，複利就會幫你工作 ✨</p>
+  <div class="honeycomb-row">
+    <div class="hex"></div><div class="hex"></div><div class="hex"></div>
+    <div class="hex"></div><div class="hex"></div><div class="hex"></div>
+    <div class="hex"></div>
+  </div>
+</div>
+<div class="container">
+  <div class="card">
+    <div class="section-title">🍯 告訴我你的投資計畫</div>
+    <div class="preset-row">
+      <button class="preset-btn" onclick="setPreset('conservative')" id="btn-conservative">
+        <span class="preset-emoji">🌱</span>
+        保守型 4%
+        <span class="preset-label">穩穩存，不冒險</span>
+      </button>
+      <button class="preset-btn" onclick="setPreset('balanced')" id="btn-balanced">
+        <span class="preset-emoji">⚖️</span>
+        穩健型 7%
+        <span class="preset-label">長期指數報酬</span>
+      </button>
+      <button class="preset-btn" onclick="setPreset('aggressive')" id="btn-aggressive">
+        <span class="preset-emoji">🚀</span>
+        積極型 10%
+        <span class="preset-label">承擔較高波動</span>
+      </button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>初始本金 <span>（元）</span></label>
+        <input type="number" id="principal" value="100000" min="0" step="1000" placeholder="100000">
+      </div>
+      <div class="form-group">
+        <label>每月投入 <span>（元）</span></label>
+        <input type="number" id="monthly" value="5000" min="0" step="500" placeholder="5000">
+      </div>
+      <div class="form-group">
+        <label>年化報酬率 <span>（%）</span></label>
+        <input type="number" id="rate" value="7" min="0" max="50" step="0.1" placeholder="7">
+      </div>
+      <div class="form-group">
+        <label>投資年限 <span>（年）</span></label>
+        <input type="number" id="years" value="20" min="1" max="50" step="1" placeholder="20">
+      </div>
+      <div class="form-group full">
+        <label>每年複利次數</label>
+        <select id="compound">
+          <option value="12">每月複利（最常見）</option>
+          <option value="4">每季複利</option>
+          <option value="2">每半年複利</option>
+          <option value="1">每年複利</option>
+          <option value="365">每日複利</option>
+        </select>
+      </div>
+    </div>
+    <button class="calc-btn" onclick="calculate()">🐝 幫我算一算！</button>
+  </div>
+  <div class="results-section" id="results">
+    <div class="card">
+      <div class="section-title">💛 你的複利成果</div>
+      <div class="result-highlight">
+        <div class="result-main-label">預估最終資產</div>
+        <div class="result-main-value" id="final-amount">—</div>
+        <div id="multiplier-badge"></div>
+        <div class="result-insight" id="insight-text"></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">📥 總投入本金</div>
+          <div class="stat-value" id="total-principal">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">✨ 複利幫你賺</div>
+          <div class="stat-value profit" id="total-profit">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title">📈 資產成長圖</div>
+      <div class="chart-wrapper">
+        <canvas id="growthChart"></canvas>
+      </div>
+    </div>
+    <div class="disclaimer">
+      🐝 溫馨小提醒：本工具僅供估算參考，實際投資報酬會受到市場波動、通膨、稅務等因素影響。<br>
+      投資前請做好功課，或諮詢專業理財顧問。
+    </div>
+  </div>
+</div>
+<div class="footer">
+  <div class="footer-deco">
+    <div class="hex" style="width:14px;height:14px;background:#E8A020;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);"></div>
+    <div class="hex" style="width:14px;height:14px;background:#E8A020;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);"></div>
+    <div class="hex" style="width:14px;height:14px;background:#E8A020;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);"></div>
+  </div>
+  由 <a href="https://www.instagram.com/skybee_714" target="_blank">@skybee_714 小蜜蜂</a> 製作 🐝
+</div>
+<script>
+let chartInstance = null;
+const presets = {
+  conservative: { rate: 4, monthly: 3000, principal: 100000, years: 20 },
+  balanced: { rate: 7, monthly: 5000, principal: 100000, years: 20 },
+  aggressive: { rate: 10, monthly: 5000, principal: 100000, years: 20 }
+};
+function setPreset(type) {
+  const p = presets[type];
+  document.getElementById('rate').value = p.rate;
+  document.getElementById('monthly').value = p.monthly;
+  document.getElementById('principal').value = p.principal;
+  document.getElementById('years').value = p.years;
+  ['conservative','balanced','aggressive'].forEach(t => {
+    document.getElementById('btn-'+t).classList.toggle('active', t === type);
+  });
+  calculate();
+}
+function fmt(n) {
+  if (n >= 100000000) return (n / 100000000).toFixed(2) + ' 億';
+  if (n >= 10000) return (n / 10000).toFixed(1) + ' 萬';
+  return Math.round(n).toLocaleString();
+}
+function fmtFull(n) {
+  return Math.round(n).toLocaleString() + ' 元';
+}
+function calculate() {
+  const principal = parseFloat(document.getElementById('principal').value) || 0;
+  const monthly = parseFloat(document.getElementById('monthly').value) || 0;
+  const annualRate = parseFloat(document.getElementById('rate').value) / 100 || 0;
+  const years = parseInt(document.getElementById('years').value) || 1;
+  const n = parseInt(document.getElementById('compound').value) || 12;
+  const r = annualRate / n;
+  const totalPeriods = n * years;
+  const fvPrincipal = principal * Math.pow(1 + r, totalPeriods);
+  const monthlyPeriods = 12 * years;
+  const rMonthly = annualRate / 12;
+  let fvMonthly = 0;
+  if (rMonthly === 0) {
+    fvMonthly = monthly * monthlyPeriods;
+  } else {
+    fvMonthly = monthly * (Math.pow(1 + rMonthly, monthlyPeriods) - 1) / rMonthly;
+  }
+  const finalAmount = fvPrincipal + fvMonthly;
+  const totalPrincipal = principal + monthly * 12 * years;
+  const totalProfit = finalAmount - totalPrincipal;
+  const multiplier = totalPrincipal > 0 ? (finalAmount / totalPrincipal).toFixed(1) : '—';
+  document.getElementById('final-amount').textContent = fmtFull(finalAmount);
+  document.getElementById('total-principal').textContent = fmtFull(totalPrincipal);
+  document.getElementById('total-profit').textContent = '+' + fmtFull(totalProfit);
+  document.getElementById('multiplier-badge').innerHTML =
+    '<span class="multiplier-badge">🐝 資產成長 ' + multiplier + ' 倍</span>';
+  document.getElementById('insight-text').innerHTML =
+    '照這個速度，你的資產可能在 <strong>' + years + ' 年後</strong> 達到 <strong>' + fmt(finalAmount) + '</strong>。' +
+    '其中複利幫你賺了 <strong>' + fmt(totalProfit) + '</strong>，' +
+    '相當於你自己投入的 <strong>' + (totalPrincipal > 0 ? ((totalProfit / totalPrincipal) * 100).toFixed(0) : 0) + '%</strong>。';
+  const labels = [];
+  const principalData = [];
+  const profitData = [];
+  for (let y = 1; y <= years; y++) {
+    const periods = n * y;
+    const fvP = principal * Math.pow(1 + r, periods);
+    const mPeriods = 12 * y;
+    let fvM = 0;
+    if (rMonthly === 0) {
+      fvM = monthly * mPeriods;
+    } else {
+      fvM = monthly * (Math.pow(1 + rMonthly, mPeriods) - 1) / rMonthly;
+    }
+    const total = fvP + fvM;
+    const invested = principal + monthly * 12 * y;
+    labels.push('第' + y + '年');
+    principalData.push(Math.round(invested));
+    profitData.push(Math.round(Math.max(0, total - invested)));
+  }
+  renderChart(labels, principalData, profitData);
+  const section = document.getElementById('results');
+  section.classList.add('visible');
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function renderChart(labels, principalData, profitData) {
+  if (chartInstance) { chartInstance.destroy(); }
+  const ctx = document.getElementById('growthChart').getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '投入本金',
+          data: principalData,
+          backgroundColor: 'rgba(196,168,130,0.80)',
+          borderRadius: 4,
+          borderSkipped: false,
+        },
+        {
+          label: '複利收益',
+          data: profitData,
+          backgroundColor: 'rgba(232,160,32,0.85)',
+          borderRadius: 4,
+          borderSkipped: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            font: { size: 12, family: 'Noto Sans TC, sans-serif' },
+            color: '#7A5C44',
+            padding: 16,
+            usePointStyle: true,
+            pointStyle: 'rectRounded',
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString() + ' 元'
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: {
+            font: { size: 10 },
+            color: '#B09070',
+            maxTicksLimit: 10,
+          }
+        },
+        y: {
+          stacked: true,
+          grid: { color: 'rgba(180,150,100,0.12)' },
+          ticks: {
+            font: { size: 10 },
+            color: '#B09070',
+            callback: v => {
+              if (v >= 100000000) return (v/100000000).toFixed(0)+'億';
+              if (v >= 10000) return (v/10000).toFixed(0)+'萬';
+              return v.toLocaleString();
+            }
+          }
+        }
+      }
+    }
+  });
+}
+window.addEventListener('load', () => {
+  document.getElementById('btn-balanced').classList.add('active');
+  calculate();
+});
+</script>
+</body>
+</html>
